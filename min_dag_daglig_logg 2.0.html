@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Min Dag" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>Min Dag – Daglig Logg</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F2F2F7;
+      --card: #FFFFFF;
+      --text: #1C1C1E;
+      --muted: #8E8E93;
+      --blue: #007AFF;
+      --green: #34C759;
+      --orange: #FF9500;
+      --purple: #AF52DE;
+      --red: #FF3B30;
+      --indigo: #5856D6;
+    }
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    body {
+      padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+    .ios-card {
+      background: var(--card);
+      border-radius: 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 18px rgba(0, 0, 0, 0.03);
+    }
+    .tab-bar {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 0.5px solid rgba(0, 0, 0, 0.12);
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    }
+    .modal-backdrop {
+      background: rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .modal-sheet {
+      background: var(--card);
+      border-top-left-radius: 26px;
+      border-top-right-radius: 26px;
+      padding-bottom: calc(22px + env(safe-area-inset-bottom));
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .btn-press {
+      transition: transform 0.08s ease, opacity 0.12s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.96);
+      opacity: 0.85;
+    }
+    .time-pill-input {
+      width: 100%;
+      background: #F2F2F7;
+      border: 1.5px solid transparent;
+      border-radius: 9999px;
+      padding: 12px 16px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #1C1C1E;
+      text-align: center;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .time-pill-input:focus {
+      border-color: #007AFF;
+      background: #FFFFFF;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="sticky top-0 z-20 px-4 pt-3 pb-2 bg-[#F2F2F7]/90 backdrop-blur-md">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <p id="header-subtitle" class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Översikt</p>
+        <h1 id="header-title" class="text-2xl font-extrabold tracking-tight text-gray-900 truncate">Idag</h1>
+      </div>
+      <!-- Date picker pill (Today view) -->
+      <div id="date-picker-wrapper" class="flex items-center gap-1 bg-white rounded-full px-2.5 py-1.5 shadow-sm border border-gray-100 shrink-0">
+        <button id="prev-day-btn" type="button" class="w-7 h-7 flex items-center justify-center text-blue-500 text-lg font-bold rounded-full hover:bg-blue-50 btn-press" aria-label="Föregående dag">‹</button>
+        <button id="date-label-btn" type="button" class="text-xs font-bold text-gray-800 px-1.5 btn-press">Idag</button>
+        <input id="active-date-input" type="date" class="sr-only" aria-label="Välj datum" />
+        <button id="next-day-btn" type="button" class="w-7 h-7 flex items-center justify-center text-blue-500 text-lg font-bold rounded-full hover:bg-blue-50 btn-press" aria-label="Nästa dag">›</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-lg mx-auto px-4 pt-2 space-y-4">
+    <!-- Toast -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] hidden bg-gray-900/95 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+
+    <!-- TAB: IDAG -->
+    <section id="view-today" class="space-y-4">
+      <!-- 2x2 Summary Cards -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="ios-card p-3.5 flex flex-col justify-between">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+            <span class="text-base">🍽️</span>
+            <span>Kalorier idag</span>
+          </div>
+          <div class="mt-2">
+            <span id="summary-kcal" class="text-2xl font-extrabold text-gray-900">0</span>
+            <span class="text-xs text-gray-400 font-medium">kcal</span>
+          </div>
+        </div>
+        <div class="ios-card p-3.5 flex flex-col justify-between">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+            <span class="text-base">⚖️</span>
+            <span>Senaste vikt</span>
+          </div>
+          <div class="mt-2">
+            <span id="summary-weight" class="text-2xl font-extrabold text-gray-900">—</span>
+            <span class="text-xs text-gray-400 font-medium">kg</span>
+          </div>
+        </div>
+        <div class="ios-card p-3.5 flex flex-col justify-between">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+            <span class="text-base">😴</span>
+            <span>Sömn</span>
+          </div>
+          <div class="mt-2">
+            <span id="summary-sleep" class="text-2xl font-extrabold text-gray-900">—</span>
+          </div>
+        </div>
+        <div class="ios-card p-3.5 flex flex-col justify-between">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+            <span class="text-base">⭐</span>
+            <span>Betyg</span>
+          </div>
+          <div class="mt-2">
+            <span id="summary-rating" class="text-2xl font-extrabold text-gray-900">—</span>
+            <span class="text-xs text-gray-400 font-medium">/ 10</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Log Buttons (2x2) -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500 px-1 mb-2">Snabblogga</h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" data-open-modal="food" class="ios-card p-3.5 flex items-center gap-3 text-left btn-press">
+            <div class="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-xl shrink-0">🍽️</div>
+            <div class="min-w-0">
+              <div class="font-bold text-gray-900 text-sm">Mat</div>
+              <div class="text-xs text-gray-500 truncate">Måltid & kcal</div>
+            </div>
+          </button>
+          <button type="button" data-open-modal="weight" class="ios-card p-3.5 flex items-center gap-3 text-left btn-press">
+            <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-xl shrink-0">⚖️</div>
+            <div class="min-w-0">
+              <div class="font-bold text-gray-900 text-sm">Vikt</div>
+              <div class="text-xs text-gray-500 truncate">Spara kg</div>
+            </div>
+          </button>
+          <button type="button" data-open-modal="parking" class="ios-card p-3.5 flex items-center gap-3 text-left btn-press">
+            <div class="w-10 h-10 rounded-full bg-sky-100 flex items-center justify-center text-xl shrink-0">🅿️</div>
+            <div class="min-w-0">
+              <div class="font-bold text-gray-900 text-sm">Parkering</div>
+              <div class="text-xs text-gray-500 truncate">Plats & tid</div>
+            </div>
+          </button>
+          <button type="button" data-open-modal="sleep" class="ios-card p-3.5 flex items-center gap-3 text-left btn-press">
+            <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-xl shrink-0">😴</div>
+            <div class="min-w-0">
+              <div class="font-bold text-gray-900 text-sm">Sömn</div>
+              <div class="text-xs text-gray-500 truncate">Tim & min</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Events List -->
+      <div>
+        <div class="flex items-center justify-between px-1 mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">Dagens händelser</h2>
+          <span id="events-count" class="text-xs font-semibold text-gray-400">0 st</span>
+        </div>
+        <div id="events-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Daily Rating 1-10 -->
+      <div class="ios-card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-gray-900">Dagens betyg</h2>
+            <p class="text-xs text-gray-500">Hur kändes dagen? (1–10)</p>
+          </div>
+          <span id="rating-badge" class="text-sm font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">— / 10</span>
+        </div>
+        <div id="rating-buttons" class="grid grid-cols-5 gap-2"></div>
+        <textarea id="rating-note" rows="2" placeholder="Skriv en kort kvällsreflektion eller kommentar..." class="w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white transition"></textarea>
+        <button id="save-rating-btn" type="button" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2.5 rounded-xl text-sm btn-press">Spara betyg & reflektion</button>
+      </div>
+    </section>
+
+    <!-- TAB: KALENDER -->
+    <section id="view-calendar" class="hidden space-y-4">
+      <div class="ios-card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <button id="cal-prev-month" type="button" class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center font-bold text-gray-700 btn-press">‹</button>
+          <h2 id="cal-month-label" class="text-base font-bold text-gray-900 capitalize">December 2026</h2>
+          <button id="cal-next-month" type="button" class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center font-bold text-gray-700 btn-press">›</button>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[11px] font-bold text-gray-400 mb-2">
+          <div>Mån</div><div>Tis</div><div>Ons</div><div>Tor</div><div>Fre</div><div>Lör</div><div>Sön</div>
+        </div>
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+
+      <!-- Selected Day Summary -->
+      <div class="ios-card p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Vald dag</p>
+            <h3 id="cal-selected-date-label" class="text-base font-bold text-gray-900"></h3>
+          </div>
+          <button id="cal-open-in-today" type="button" class="bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-full btn-press">Öppna & logga</button>
+        </div>
+        <div id="cal-day-summary" class="grid grid-cols-4 gap-1.5 text-center"></div>
+        <div id="cal-day-events" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB: LIVSMEDEL -->
+    <section id="view-foods" class="hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-gray-500">Egna ingredienser, måltider & rätter som känns igen i matloggningen.</p>
+        <button id="add-food-item-btn" type="button" class="bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-full shrink-0 btn-press shadow-sm">+ Lägg till</button>
+      </div>
+
+      <div class="relative">
+        <input id="food-search-input" type="search" placeholder="Sök ingrediens, måltid eller rätt..." class="w-full bg-white rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none shadow-sm border border-gray-100 focus:border-blue-500" />
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" data-cat="Alla" class="food-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-gray-900 text-white shrink-0">Alla</button>
+        <button type="button" data-cat="Ingrediens" class="food-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-600 shrink-0 shadow-sm">Ingredienser</button>
+        <button type="button" data-cat="Måltid" class="food-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-600 shrink-0 shadow-sm">Måltider</button>
+        <button type="button" data-cat="Rätt" class="food-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-600 shrink-0 shadow-sm">Rätter</button>
+      </div>
+
+      <div id="food-db-list" class="space-y-2"></div>
+    </section>
+
+    <!-- TAB: ANTECKNINGAR -->
+    <section id="view-notes" class="hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-gray-500">Fristående anteckningar, mål & kom-ihåg-listor.</p>
+        <button id="add-standalone-note-btn" type="button" class="bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-full shrink-0 btn-press shadow-sm">+ Ny</button>
+      </div>
+
+      <div class="relative">
+        <input id="notes-search-input" type="search" placeholder="Sök i anteckningar..." class="w-full bg-white rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none shadow-sm border border-gray-100 focus:border-blue-500" />
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+      </div>
+
+      <div id="standalone-notes-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB: STATISTIK -->
+    <section id="view-stats" class="hidden space-y-4">
+      <div class="flex bg-gray-200/70 p-1 rounded-xl gap-1">
+        <button type="button" data-range="7" class="stats-range-btn flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-gray-900 shadow-sm">7 dagar</button>
+        <button type="button" data-range="30" class="stats-range-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-gray-600">30 dagar</button>
+        <button type="button" data-range="all" class="stats-range-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-gray-600">Allt</button>
+      </div>
+
+      <div class="ios-card p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-gray-900">🍽️ Kalorier per dag</h3>
+          <span id="stat-kcal-avg" class="text-xs font-semibold text-orange-600">Snitt: —</span>
+        </div>
+        <div id="chart-kcal" class="w-full"></div>
+      </div>
+
+      <div class="ios-card p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-gray-900">⚖️ Viktutveckling</h3>
+          <span id="stat-weight-latest" class="text-xs font-semibold text-blue-600">Senaste: —</span>
+        </div>
+        <div id="chart-weight" class="w-full"></div>
+      </div>
+
+      <div class="ios-card p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-gray-900">⭐ Dagens betyg (1–10)</h3>
+          <span id="stat-rating-avg" class="text-xs font-semibold text-purple-600">Snitt: —</span>
+        </div>
+        <div id="chart-rating" class="w-full"></div>
+      </div>
+
+      <div class="ios-card p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-gray-900">😴 Sömn per natt</h3>
+          <span id="stat-sleep-avg" class="text-xs font-semibold text-indigo-600">Snitt: —</span>
+        </div>
+        <div id="chart-sleep" class="w-full"></div>
+      </div>
+    </section>
+
+    <!-- TAB: MER -->
+    <section id="view-more" class="hidden space-y-4">
+      <div class="ios-card p-4 space-y-3">
+        <h2 class="text-base font-bold text-gray-900">Säkerhetskopiering (JSON)</h2>
+        <p class="text-xs text-gray-500 leading-relaxed">All din data sparas endast lokalt på din enhet (Safari <code>localStorage</code>). Ta en backup då och då och spara filen i Filer eller iCloud Drive.</p>
+        <div class="flex gap-2.5">
+          <button id="export-json-btn" type="button" class="flex-1 bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-sm btn-press">Exportera backup</button>
+          <label class="flex-1 bg-gray-100 text-gray-800 font-semibold py-2.5 rounded-xl text-sm text-center cursor-pointer btn-press">
+            Importera
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="ios-card p-4 space-y-3">
+        <h2 class="text-base font-bold text-red-600">Rensa all data</h2>
+        <p class="text-xs text-gray-500">Tar bort alla loggade dagar, betyg, anteckningar och återställer livsmedelslistan. Exportera en backup först om du vill spara din historik.</p>
+        <button id="clear-data-open-btn" type="button" class="w-full bg-red-50 text-red-600 font-bold py-2.5 rounded-xl text-sm btn-press">Rensa all data</button>
+      </div>
+
+      <div class="ios-card p-4 space-y-1">
+        <h2 class="text-sm font-bold text-gray-900">Min Dag – Daglig Logg</h2>
+        <p class="text-xs text-gray-500">Personlig lokal loggapp för iPhone. All data stannar i webbläsaren.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="tab-bar fixed bottom-0 left-0 right-0 z-30 pt-2">
+    <div class="max-w-lg mx-auto grid grid-cols-6">
+      <button type="button" data-tab="today" class="tab-btn flex flex-col items-center gap-0.5 text-blue-500 btn-press">
+        <span class="text-lg leading-none">📅</span>
+        <span class="text-[9px] font-semibold">Idag</span>
+      </button>
+      <button type="button" data-tab="calendar" class="tab-btn flex flex-col items-center gap-0.5 text-gray-400 btn-press">
+        <span class="text-lg leading-none">🗓️</span>
+        <span class="text-[9px] font-semibold">Kalender</span>
+      </button>
+      <button type="button" data-tab="foods" class="tab-btn flex flex-col items-center gap-0.5 text-gray-400 btn-press">
+        <span class="text-lg leading-none">🥗</span>
+        <span class="text-[9px] font-semibold">Livsmedel</span>
+      </button>
+      <button type="button" data-tab="notes" class="tab-btn flex flex-col items-center gap-0.5 text-gray-400 btn-press">
+        <span class="text-lg leading-none">📝</span>
+        <span class="text-[9px] font-semibold">Anteckn.</span>
+      </button>
+      <button type="button" data-tab="stats" class="tab-btn flex flex-col items-center gap-0.5 text-gray-400 btn-press">
+        <span class="text-lg leading-none">📊</span>
+        <span class="text-[9px] font-semibold">Statistik</span>
+      </button>
+      <button type="button" data-tab="more" class="tab-btn flex flex-col items-center gap-0.5 text-gray-400 btn-press">
+        <span class="text-lg leading-none">⋯</span>
+        <span class="text-[9px] font-semibold">Mer</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: Quick Log Entry -->
+  <div id="entry-modal" class="fixed inset-0 z-40 hidden modal-backdrop flex items-end justify-center">
+    <div class="modal-sheet w-full max-w-lg px-5 pt-3 space-y-4">
+      <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="modal-icon" class="w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-lg">🍽️</div>
+          <h3 id="modal-title" class="text-lg font-extrabold text-gray-900">Logga</h3>
+        </div>
+        <button id="modal-close-btn" type="button" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-bold flex items-center justify-center btn-press">✕</button>
+      </div>
+      <div id="modal-body" class="space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Food DB Item -->
+  <div id="food-db-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+    <div class="modal-sheet w-full max-w-lg px-5 pt-3 space-y-4">
+      <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between">
+        <h3 id="food-db-modal-title" class="text-lg font-extrabold text-gray-900">Nytt livsmedel</h3>
+        <button id="food-db-close-btn" type="button" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-bold flex items-center justify-center btn-press">✕</button>
+      </div>
+      <form id="food-db-form" class="space-y-3">
+        <input type="hidden" id="fdb-id" />
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase">Namn</label>
+          <input id="fdb-name" type="text" required placeholder="t.ex. Ägg, Bröd, Havregrynsgröt" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Kategori</label>
+            <select id="fdb-category" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white">
+              <option value="Ingrediens">Ingrediens</option>
+              <option value="Måltid">Måltid</option>
+              <option value="Rätt">Rätt</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Enhet</label>
+            <input id="fdb-unit" type="text" placeholder="st, skiva, portion..." value="st" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase">Kalorier per enhet (kcal)</label>
+          <input id="fdb-kcal" type="number" min="0" required placeholder="t.ex. 80" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="flex-1 bg-blue-500 text-white font-bold py-3 rounded-xl text-sm btn-press">Spara</button>
+          <button type="button" id="fdb-delete-btn" class="hidden px-4 bg-red-50 text-red-600 font-bold py-3 rounded-xl text-sm btn-press">Ta bort</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Standalone Note -->
+  <div id="standalone-note-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+    <div class="modal-sheet w-full max-w-lg px-5 pt-3 space-y-4">
+      <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between">
+        <h3 id="sn-modal-title" class="text-lg font-extrabold text-gray-900">Ny anteckning</h3>
+        <div class="flex items-center gap-2">
+          <button type="button" id="sn-pin-btn" class="w-8 h-8 rounded-full bg-gray-100 text-gray-400 font-bold flex items-center justify-center btn-press" title="Nåla fast">📌</button>
+          <button type="button" id="sn-close-btn" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-bold flex items-center justify-center btn-press">✕</button>
+        </div>
+      </div>
+      <form id="sn-form" class="space-y-3">
+        <input type="hidden" id="sn-id" />
+        <input id="sn-title" type="text" placeholder="Rubrik (t.ex. Att göra, Mål, Handla...)" class="w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm font-bold outline-none focus:border-blue-500 focus:bg-white" />
+        <textarea id="sn-body" rows="4" placeholder="Skriv fritext här..." class="w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white"></textarea>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-gray-500 uppercase">Checklista</label>
+            <button type="button" id="sn-add-check-btn" class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full btn-press">+ Lägg till punkt</button>
+          </div>
+          <div id="sn-checklist-container" class="space-y-1.5"></div>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="flex-1 bg-blue-500 text-white font-bold py-3 rounded-xl text-sm btn-press">Spara anteckning</button>
+          <button type="button" id="sn-delete-btn" class="hidden px-4 bg-red-50 text-red-600 font-bold py-3 rounded-xl text-sm btn-press">Ta bort</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Clear Data -->
+  <div id="confirm-clear-modal" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-xl text-center">
+      <div class="text-3xl">⚠️</div>
+      <h3 class="text-lg font-extrabold text-gray-900">Rensa all data?</h3>
+      <p class="text-xs text-gray-500 leading-relaxed">Detta tar permanent bort alla dina loggade dagar, betyg, vikt, sömn, parkeringar och anteckningar från enheten.</p>
+      <div class="flex gap-2.5">
+        <button id="confirm-clear-cancel" type="button" class="flex-1 bg-gray-100 text-gray-800 font-bold py-2.5 rounded-xl text-sm btn-press">Avbryt</button>
+        <button id="confirm-clear-yes" type="button" class="flex-1 bg-red-500 text-white font-bold py-2.5 rounded-xl text-sm btn-press">Ja, rensa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE & LOCALSTORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'min_dag_data_v1';
+
+    const DEFAULT_FOODS = [
+      { id: 'f1', name: 'Ägg', category: 'Ingrediens', kcal: 80, unit: 'st' },
+      { id: 'f2', name: 'Bröd', category: 'Ingrediens', kcal: 100, unit: 'skiva' },
+      { id: 'f3', name: 'Banan', category: 'Ingrediens', kcal: 105, unit: 'st' },
+      { id: 'f4', name: 'Kaffe med mjölk', category: 'Måltid', kcal: 30, unit: 'kopp' },
+      { id: 'f5', name: 'Havregrynsgröt', category: 'Måltid', kcal: 280, unit: 'portion' },
+      { id: 'f6', name: 'Kyckling med ris', category: 'Rätt', kcal: 550, unit: 'portion' }
+    ];
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            days: parsed.days || {},
+            foods: Array.isArray(parsed.foods) ? parsed.foods : DEFAULT_FOODS.map(f => ({ ...f })),
+            notes: Array.isArray(parsed.notes) ? parsed.notes : []
+          };
+        }
+      } catch (e) {
+        console.error('Kunde inte läsa localStorage', e);
+      }
+      return { days: {}, foods: DEFAULT_FOODS.map(f => ({ ...f })), notes: [] };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Kunde inte spara data lokalt');
+      }
+    }
+
+    let state = loadState();
+    let activeDate = getTodayStr();
+    let calDate = new Date();
+    let statsRange = '7';
+    let foodFilterCat = 'Alla';
+    let foodSearch = '';
+    let notesSearch = '';
+    let snPinnedTemp = false;
+    let snChecklistTemp = [];
+
+    function getDay(dateStr) {
+      if (!state.days[dateStr]) {
+        state.days[dateStr] = { events: [], rating: null, note: '' };
+      }
+      return state.days[dateStr];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function formatDateSv(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+
+    function formatSleepDuration(hoursFloat) {
+      if (hoursFloat === null || isNaN(hoursFloat)) return '—';
+      const totalMins = Math.round(Number(hoursFloat) * 60);
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return m > 0 ? `${h}h ${m}m` : `${h}h`;
+    }
+
+    function getNowTimeStr() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function addMinutesToTimeStr(timeStr, minsToAdd) {
+      const [h, m] = (timeStr || getNowTimeStr()).split(':').map(Number);
+      const dt = new Date();
+      dt.setHours(h, m + minsToAdd, 0, 0);
+      return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // Safe calculator for simple expressions like "70+100+50" or "200-50"
+    function evalCalExpr(expr) {
+      if (!expr) return null;
+      const cleaned = String(expr).replace(/,/g, '.').replace(/[^0-9+\-*/().\s]/g, '').trim();
+      if (!cleaned) return null;
+      try {
+        const val = Function('"use strict"; return (' + cleaned + ')')();
+        if (typeof val === 'number' && isFinite(val) && val >= 0) {
+          return Math.round(val);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    // Smart matching of text like "2 ägg + 1 bröd" against state.foods
+    function matchFoodsInText(text) {
+      if (!text || !text.trim() || !state.foods.length) return { total: 0, parts: [] };
+      const normalized = text.toLowerCase();
+      const sortedFoods = [...state.foods].sort((a, b) => b.name.length - a.name.length);
+      const segments = normalized.split(/\+|,|&|\boch\b/gi).map(s => s.trim()).filter(Boolean);
+      const parts = [];
+      let total = 0;
+
+      for (const seg of segments) {
+        for (const food of sortedFoods) {
+          const fname = food.name.toLowerCase();
+          if (seg.includes(fname)) {
+            const esc = fname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const qtyRegex = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(?:st|skiva|skivor|portion|portioner|dl|g|kopp|koppar|x|×)?\\s*${esc}`);
+            const m = seg.match(qtyRegex) || seg.match(/^(\d+(?:[.,]\\d+)?)/);
+            const qty = m ? parseFloat(m[1].replace(',', '.')) : 1;
+            const sub = Math.round(qty * food.kcal);
+            total += sub;
+            parts.push({ name: food.name, qty, kcal: sub });
+            break;
+          }
+        }
+      }
+      return { total, parts };
+    }
+
+    // =========================================================================
+    // NAVIGATION
+    // =========================================================================
+    const tabMeta = {
+      today: { title: 'Idag', subtitle: 'Översikt', showDate: true },
+      calendar: { title: 'Kalender', subtitle: 'Historik', showDate: false },
+      foods: { title: 'Livsmedel', subtitle: 'Egen databas', showDate: false },
+      notes: { title: 'Anteckningar', subtitle: 'Fristående', showDate: false },
+      stats: { title: 'Statistik', subtitle: 'Utveckling', showDate: false },
+      more: { title: 'Mer', subtitle: 'Inställningar', showDate: false }
+    };
+
+    function switchTab(tab) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+
+      const meta = tabMeta[tab];
+      document.getElementById('header-title').textContent = meta.title;
+      document.getElementById('header-subtitle').textContent = meta.subtitle;
+      document.getElementById('date-picker-wrapper').classList.toggle('hidden', !meta.showDate);
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-blue-500', active);
+        btn.classList.toggle('text-gray-400', !active);
+      });
+
+      if (tab === 'today') renderToday();
+      if (tab === 'calendar') renderCalendar();
+      if (tab === 'foods') renderFoodsDb();
+      if (tab === 'notes') renderStandaloneNotes();
+      if (tab === 'stats') renderStats();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // =========================================================================
+    // TODAY VIEW
+    // =========================================================================
+    const activeDateInput = document.getElementById('active-date-input');
+    const dateLabelBtn = document.getElementById('date-label-btn');
+    activeDateInput.value = activeDate;
+
+    dateLabelBtn.addEventListener('click', () => {
+      if (typeof activeDateInput.showPicker === 'function') {
+        activeDateInput.showPicker();
+      } else {
+        activeDateInput.click();
+      }
+    });
+
+    activeDateInput.addEventListener('change', (e) => {
+      if (e.target.value) {
+        activeDate = e.target.value;
+        renderToday();
+      }
+    });
+
+    function shiftActiveDate(delta) {
+      const [y, m, d] = activeDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + delta);
+      activeDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      activeDateInput.value = activeDate;
+      renderToday();
+    }
+
+    document.getElementById('prev-day-btn').addEventListener('click', () => shiftActiveDate(-1));
+    document.getElementById('next-day-btn').addEventListener('click', () => shiftActiveDate(1));
+
+    function getDayTotals(dateStr) {
+      const day = state.days[dateStr];
+      if (!day) return { kcal: 0, weight: null, sleep: null, rating: null, count: 0 };
+      let kcal = 0;
+      let weight = null;
+      let sleep = 0;
+      let hasSleep = false;
+      for (const ev of day.events || []) {
+        if (ev.type === 'food') kcal += Number(ev.kcal || 0);
+        if (ev.type === 'weight') weight = Number(ev.weight);
+        if (ev.type === 'sleep') {
+          sleep += Number(ev.hours || 0);
+          hasSleep = true;
+        }
+      }
+      return {
+        kcal,
+        weight,
+        sleep: hasSleep ? Math.round(sleep * 100) / 100 : null,
+        rating: day.rating || null,
+        count: (day.events || []).length
+      };
+    }
+
+    function renderToday() {
+      const isToday = activeDate === getTodayStr();
+      document.getElementById('header-title').textContent = isToday ? 'Idag' : formatDateSv(activeDate);
+      dateLabelBtn.textContent = formatDateSv(activeDate);
+      activeDateInput.value = activeDate;
+
+      const day = getDay(activeDate);
+      const totals = getDayTotals(activeDate);
+
+      document.getElementById('summary-kcal').textContent = totals.kcal;
+      document.getElementById('summary-weight').textContent = totals.weight !== null ? totals.weight : '—';
+      document.getElementById('summary-sleep').textContent = formatSleepDuration(totals.sleep);
+      document.getElementById('summary-rating').textContent = totals.rating !== null ? totals.rating : '—';
+
+      const list = document.getElementById('events-list');
+      document.getElementById('events-count').textContent = `${day.events.length} st`;
+      if (day.events.length === 0) {
+        list.innerHTML = `
+          <div class="ios-card p-6 text-center space-y-1">
+            <div class="text-2xl">✨</div>
+            <div class="text-sm font-bold text-gray-800">Inga händelser loggade ännu</div>
+            <div class="text-xs text-gray-500">Tryck på en snabbknapp ovan för att börja.</div>
+          </div>`;
+      } else {
+        list.innerHTML = day.events.map(ev => {
+          let icon = '📝', title = '', meta = '', bg = 'bg-gray-100';
+          if (ev.type === 'food') {
+            icon = '🍽️'; bg = 'bg-orange-100';
+            title = ev.title || 'Måltid';
+            meta = `${ev.kcal} kcal`;
+          } else if (ev.type === 'weight') {
+            icon = '⚖️'; bg = 'bg-blue-100';
+            title = 'Vikt';
+            meta = `${ev.weight} kg`;
+          } else if (ev.type === 'sleep') {
+            icon = '😴'; bg = 'bg-indigo-100';
+            title = 'Sömn';
+            meta = `${formatSleepDuration(ev.hours)}${ev.note ? ' · ' + ev.note : ''}`;
+          } else if (ev.type === 'parking') {
+            icon = '🅿️'; bg = 'bg-sky-100';
+            title = ev.place || 'Parkering';
+            meta = ev.note || 'Parkerad';
+          }
+          return `
+            <div class="ios-card p-3 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full ${bg} flex items-center justify-center text-base shrink-0">${icon}</div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-bold text-gray-900 truncate">${escapeHtml(title)}</div>
+                <div class="text-xs text-gray-500 truncate">${escapeHtml(meta)}${ev.time ? ' · ' + ev.time : ''}</div>
+              </div>
+              <button type="button" onclick="deleteEvent('${ev.id}')" class="text-xs font-semibold text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 btn-press shrink-0">Ta bort</button>
+            </div>`;
+        }).join('');
+      }
+
+      const ratingWrap = document.getElementById('rating-buttons');
+      ratingWrap.innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
+        const active = day.rating === n;
+        return `<button type="button" onclick="setRating(${n})" class="py-2 rounded-xl text-sm font-bold btn-press ${active ? 'bg-blue-500 text-white shadow-sm' : 'bg-gray-100 text-gray-700'}">${n}</button>`;
+      }).join('');
+      document.getElementById('rating-badge').textContent = day.rating ? `${day.rating} / 10` : '— / 10';
+      const ratingNote = document.getElementById('rating-note');
+      if (document.activeElement !== ratingNote) ratingNote.value = day.note || '';
+    }
+
+    window.setRating = function(n) {
+      const day = getDay(activeDate);
+      day.rating = n;
+      saveState();
+      renderToday();
+    };
+
+    window.deleteEvent = function(id) {
+      const day = getDay(activeDate);
+      day.events = (day.events || []).filter(e => e.id !== id);
+      saveState();
+      renderToday();
+      if (!document.getElementById('view-calendar').classList.contains('hidden')) renderCalendar();
+      showToast('Borttagen');
+    };
+
+    document.getElementById('save-rating-btn').addEventListener('click', () => {
+      const day = getDay(activeDate);
+      day.note = document.getElementById('rating-note').value.trim();
+      saveState();
+      showToast('Betyg & reflektion sparade!');
+    });
+
+    function addEvent(ev) {
+      const day = getDay(activeDate);
+      day.events.unshift({
+        id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        ...ev,
+        time: ev.time || getNowTimeStr()
+      });
+      saveState();
+      renderToday();
+    }
+
+    // =========================================================================
+    // LOGGING MODALS (NO DATE FIELD, CLOCK AT BOTTOM)
+    // =========================================================================
+    const modal = document.getElementById('entry-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalIcon = document.getElementById('modal-icon');
+    const modalBody = document.getElementById('modal-body');
+
+    function closeModal() { modal.classList.add('hidden'); }
+    document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    document.querySelectorAll('[data-open-modal]').forEach(btn => {
+      btn.addEventListener('click', () => openLogModal(btn.dataset.openModal));
+    });
+
+    function timeFieldBottomHtml() {
+      return `
+        <div class="pt-1">
+          <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Klockslag</label>
+          <input id="log-time-input" type="time" value="${getNowTimeStr()}" class="time-pill-input" />
+        </div>`;
+    }
+
+    function openLogModal(type) {
+      modal.classList.remove('hidden');
+
+      if (type === 'food') {
+        modalTitle.textContent = 'Logga mat';
+        modalIcon.textContent = '🍽️';
+        modalIcon.className = 'w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-lg';
+        modalBody.innerHTML = `
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Vad har du ätit?</label>
+            <input id="food-title-input" type="text" placeholder="t.ex. 2 ägg + 1 bröd" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white" />
+            <div id="food-smart-suggestion" class="hidden mt-2"></div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-gray-500 uppercase">Kalorier (miniräknare)</label>
+              <span id="food-calc-preview" class="text-xs font-bold text-blue-600"></span>
+            </div>
+            <input id="food-kcal-input" type="text" inputmode="text" placeholder="t.ex. 70+100+50" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm font-semibold outline-none focus:border-blue-500 focus:bg-white" />
+          </div>
+          <div>
+            <p class="text-[11px] font-bold text-gray-400 uppercase mb-1.5">Snabbval</p>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${[100, 200, 300, 400, 500].map(v => `<button type="button" data-set-kcal="${v}" class="py-2 rounded-xl bg-orange-50 text-orange-700 font-bold text-xs btn-press">${v}</button>`).join('')}
+            </div>
+          </div>
+          <div>
+            <p class="text-[11px] font-bold text-gray-400 uppercase mb-1.5">Justera</p>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[-100, -10, 10, 100].map(v => `<button type="button" data-adj-kcal="${v}" class="py-2 rounded-xl bg-gray-100 text-gray-800 font-bold text-xs btn-press">${v > 0 ? '+' + v : v}</button>`).join('')}
+            </div>
+          </div>
+          ${timeFieldBottomHtml()}
+          <button id="save-food-btn" type="button" class="w-full bg-blue-500 text-white font-bold py-3.5 rounded-2xl text-sm btn-press">Spara</button>`;
+
+        const titleInput = document.getElementById('food-title-input');
+        const kcalInput = document.getElementById('food-kcal-input');
+        const calcPreview = document.getElementById('food-calc-preview');
+        const suggestBox = document.getElementById('food-smart-suggestion');
+
+        function updateCalcPreview() {
+          const val = evalCalExpr(kcalInput.value);
+          calcPreview.textContent = val !== null && /[+\-*/]/.test(kcalInput.value) ? `= ${val} kcal` : '';
+        }
+        kcalInput.addEventListener('input', updateCalcPreview);
+
+        titleInput.addEventListener('input', () => {
+          const match = matchFoodsInText(titleInput.value);
+          if (match.total > 0) {
+            const breakdown = match.parts.map(p => `${p.qty} × ${p.name} (${p.kcal})`).join(' + ');
+            suggestBox.innerHTML = `
+              <button type="button" id="apply-smart-kcal" class="w-full bg-green-50 border border-green-200 text-green-800 rounded-xl p-2.5 text-left flex items-center justify-between gap-2 btn-press">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold">Använd ${match.total} kcal</div>
+                  <div class="text-[11px] text-green-700 truncate">${escapeHtml(breakdown)}</div>
+                </div>
+                <span class="bg-green-600 text-white text-xs font-bold px-2.5 py-1 rounded-full shrink-0">Välj</span>
+              </button>`;
+            suggestBox.classList.remove('hidden');
+            document.getElementById('apply-smart-kcal').addEventListener('click', () => {
+              kcalInput.value = String(match.total);
+              updateCalcPreview();
+            });
+          } else {
+            suggestBox.classList.add('hidden');
+          }
+        });
+
+        modalBody.querySelectorAll('[data-set-kcal]').forEach(b => {
+          b.addEventListener('click', () => {
+            kcalInput.value = b.dataset.setKcal;
+            updateCalcPreview();
+          });
+        });
+
+        modalBody.querySelectorAll('[data-adj-kcal]').forEach(b => {
+          b.addEventListener('click', () => {
+            const current = evalCalExpr(kcalInput.value) || 0;
+            const next = Math.max(0, current + Number(b.dataset.adjKcal));
+            kcalInput.value = String(next);
+            updateCalcPreview();
+          });
+        });
+
+        document.getElementById('save-food-btn').addEventListener('click', () => {
+          const kcal = evalCalExpr(kcalInput.value);
+          if (kcal === null) { showToast('Ange ett giltigt kalorital'); return; }
+          const tTime = document.getElementById('log-time-input').value || getNowTimeStr();
+          addEvent({ type: 'food', title: titleInput.value.trim() || 'Måltid', kcal, time: tTime });
+          closeModal();
+          showToast(`Sparade ${kcal} kcal`);
+        });
+      }
+
+      if (type === 'weight') {
+        modalTitle.textContent = 'Logga vikt';
+        modalIcon.textContent = '⚖️';
+        modalIcon.className = 'w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-lg';
+        modalBody.innerHTML = `
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Vikt (kg)</label>
+            <input id="weight-input" type="number" step="0.1" inputmode="decimal" placeholder="t.ex. 74.5" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-base font-bold outline-none focus:border-blue-500 focus:bg-white" />
+          </div>
+          ${timeFieldBottomHtml()}
+          <button id="save-weight-btn" type="button" class="w-full bg-blue-500 text-white font-bold py-3.5 rounded-2xl text-sm btn-press">Spara</button>`;
+
+        document.getElementById('save-weight-btn').addEventListener('click', () => {
+          const w = parseFloat(document.getElementById('weight-input').value.replace(',', '.'));
+          if (isNaN(w) || w <= 0) { showToast('Ange en giltig vikt'); return; }
+          const tTime = document.getElementById('log-time-input').value || getNowTimeStr();
+          addEvent({ type: 'weight', weight: w, time: tTime });
+          closeModal();
+          showToast('Vikt sparad!');
+        });
+      }
+
+      if (type === 'parking') {
+        modalTitle.textContent = 'Logga parkering';
+        modalIcon.textContent = '🅿️';
+        modalIcon.className = 'w-9 h-9 rounded-full bg-sky-100 flex items-center justify-center text-lg';
+        modalBody.innerHTML = `
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Plats / gata / garage (valfritt)</label>
+            <input id="park-place-input" type="text" placeholder="t.ex. Plan 2, zon B" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Snabbval tid</label>
+            <div class="grid grid-cols-5 gap-1.5 mt-1">
+              <button type="button" data-park-add="0" class="py-2 rounded-xl bg-sky-50 text-sky-700 font-bold text-xs btn-press">Nu</button>
+              <button type="button" data-park-add="15" class="py-2 rounded-xl bg-gray-100 text-gray-800 font-bold text-xs btn-press">+15m</button>
+              <button type="button" data-park-add="30" class="py-2 rounded-xl bg-gray-100 text-gray-800 font-bold text-xs btn-press">+30m</button>
+              <button type="button" data-park-add="60" class="py-2 rounded-xl bg-gray-100 text-gray-800 font-bold text-xs btn-press">+1 tim</button>
+              <button type="button" data-park-add="120" class="py-2 rounded-xl bg-gray-100 text-gray-800 font-bold text-xs btn-press">+2 tim</button>
+            </div>
+          </div>
+          ${timeFieldBottomHtml()}
+          <button id="save-park-btn" type="button" class="w-full bg-blue-500 text-white font-bold py-3.5 rounded-2xl text-sm btn-press">Spara</button>`;
+
+        const timeInput = document.getElementById('log-time-input');
+        modalBody.querySelectorAll('[data-park-add]').forEach(b => {
+          b.addEventListener('click', () => {
+            const mins = Number(b.dataset.parkAdd);
+            timeInput.value = mins === 0 ? getNowTimeStr() : addMinutesToTimeStr(timeInput.value, mins);
+          });
+        });
+
+        document.getElementById('save-park-btn').addEventListener('click', () => {
+          const place = document.getElementById('park-place-input').value.trim() || 'Parkering';
+          const tTime = timeInput.value || getNowTimeStr();
+          addEvent({ type: 'parking', place, time: tTime });
+          closeModal();
+          showToast('Parkering sparad!');
+        });
+      }
+
+      if (type === 'sleep') {
+        modalTitle.textContent = 'Logga sömn';
+        modalIcon.textContent = '😴';
+        modalIcon.className = 'w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-lg';
+        modalBody.innerHTML = `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-gray-500 uppercase">Timmar</label>
+              <input id="sleep-h-input" type="number" min="0" max="24" inputmode="numeric" value="7" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-base font-bold text-center outline-none focus:border-blue-500 focus:bg-white" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-gray-500 uppercase">Minuter</label>
+              <input id="sleep-m-input" type="number" min="0" max="59" inputmode="numeric" value="30" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-base font-bold text-center outline-none focus:border-blue-500 focus:bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase">Kommentar (valfritt)</label>
+            <input id="sleep-note-input" type="text" placeholder="t.ex. Sov gott, vaknade tidigt" class="mt-1 w-full rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:bg-white" />
+          </div>
+          ${timeFieldBottomHtml()}
+          <button id="save-sleep-btn" type="button" class="w-full bg-blue-500 text-white font-bold py-3.5 rounded-2xl text-sm btn-press">Spara</button>`;
+
+        document.getElementById('save-sleep-btn').addEventListener('click', () => {
+          const h = Math.max(0, parseInt(document.getElementById('sleep-h-input').value || '0', 10));
+          const m = Math.max(0, parseInt(document.getElementById('sleep-m-input').value || '0', 10));
+          const totalHours = Math.round((h + m / 60) * 100) / 100;
+          if (totalHours <= 0) { showToast('Ange sovtid'); return; }
+          const tTime = document.getElementById('log-time-input').value || getNowTimeStr();
+          addEvent({ type: 'sleep', hours: totalHours, note: document.getElementById('sleep-note-input').value.trim(), time: tTime });
+          closeModal();
+          showToast('Sömn sparad!');
+        });
+      }
+    }
+
+    // =========================================================================
+    // CALENDAR VIEW
+    // =========================================================================
+    document.getElementById('cal-prev-month').addEventListener('click', () => {
+      calDate = new Date(calDate.getFullYear(), calDate.getMonth() - 1, 1);
+      renderCalendar();
+    });
+    document.getElementById('cal-next-month').addEventListener('click', () => {
+      calDate = new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1);
+      renderCalendar();
+    });
+    document.getElementById('cal-open-in-today').addEventListener('click', () => switchTab('today'));
+
+    function renderCalendar() {
+      const y = calDate.getFullYear();
+      const m = calDate.getMonth();
+      document.getElementById('cal-month-label').textContent = new Date(y, m, 1).toLocaleDateString('sv-SE', { month: 'long', year: 'numeric' });
+      const firstDay = new Date(y, m, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const grid = document.getElementById('calendar-grid');
+      let html = '';
+      for (let i = 0; i < startOffset; i++) html += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const t = getDayTotals(dStr);
+        const hasData = t.count > 0 || t.rating !== null;
+        const isSelected = dStr === activeDate;
+        const isToday = dStr === getTodayStr();
+        html += `<button type="button" onclick="selectCalDay('${dStr}')" class="h-10 rounded-xl flex flex-col items-center justify-center text-xs font-bold btn-press ${isSelected ? 'bg-blue-500 text-white shadow-sm' : isToday ? 'bg-blue-50 text-blue-600' : 'text-gray-800 hover:bg-gray-100'}"><span>${d}</span>${hasData ? `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? 'bg-white' : 'bg-blue-500'}"></span>` : `<span class="w-1.5 h-1.5 mt-0.5"></span>`}</button>`;
+      }
+      grid.innerHTML = html;
+
+      document.getElementById('cal-selected-date-label').textContent = formatDateSv(activeDate);
+      const t = getDayTotals(activeDate);
+      document.getElementById('cal-day-summary').innerHTML = `
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500 font-bold">Kcal</div><div class="text-xs font-extrabold">${t.kcal}</div></div>
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500 font-bold">Vikt</div><div class="text-xs font-extrabold">${t.weight ?? '—'}</div></div>
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500 font-bold">Sömn</div><div class="text-xs font-extrabold">${formatSleepDuration(t.sleep)}</div></div>
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500 font-bold">Betyg</div><div class="text-xs font-extrabold">${t.rating ? t.rating + '/10' : '—'}</div></div>`;
+
+      const evWrap = document.getElementById('cal-day-events');
+      const day = state.days[activeDate];
+      if (!day || !day.events || day.events.length === 0) {
+        evWrap.innerHTML = `<p class="text-xs text-gray-400 text-center py-2">Inga händelser loggade denna dag.</p>`;
+      } else {
+        evWrap.innerHTML = day.events.map(ev => {
+          let label = ev.title || ev.type;
+          if (ev.type === 'food') label = `🍽️ ${ev.title} (${ev.kcal} kcal)`;
+          if (ev.type === 'weight') label = `⚖️ ${ev.weight} kg`;
+          if (ev.type === 'sleep') label = `😴 ${formatSleepDuration(ev.hours)}`;
+          if (ev.type === 'parking') label = `🅿️ ${ev.place}`;
+          return `<div class="text-xs bg-gray-50 rounded-lg px-3 py-2 flex items-center justify-between gap-2"><span class="truncate">${escapeHtml(label)}${ev.time ? ' · ' + ev.time : ''}</span><button type="button" onclick="deleteEvent('${ev.id}')" class="text-red-500 font-bold">✕</button></div>`;
+        }).join('');
+      }
+    }
+
+    window.selectCalDay = function(dStr) {
+      activeDate = dStr;
+      renderCalendar();
+    };
+
+    // =========================================================================
+    // LIVSMEDEL DATABASE VIEW
+    // =========================================================================
+    const foodDbModal = document.getElementById('food-db-modal');
+    const foodDbForm = document.getElementById('food-db-form');
+
+    document.getElementById('add-food-item-btn').addEventListener('click', () => openFoodDbModal());
+    document.getElementById('food-db-close-btn').addEventListener('click', () => foodDbModal.classList.add('hidden'));
+    foodDbModal.addEventListener('click', (e) => { if (e.target === foodDbModal) foodDbModal.classList.add('hidden'); });
+
+    document.getElementById('food-search-input').addEventListener('input', (e) => {
+      foodSearch = e.target.value.toLowerCase();
+      renderFoodsDb();
+    });
+
+    document.querySelectorAll('.food-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        foodFilterCat = btn.dataset.cat;
+        document.querySelectorAll('.food-cat-btn').forEach(b => {
+          const active = b.dataset.cat === foodFilterCat;
+          b.className = `food-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${active ? 'bg-gray-900 text-white' : 'bg-white text-gray-600 shadow-sm'}`;
+        });
+        renderFoodsDb();
+      });
+    });
+
+    function openFoodDbModal(item = null) {
+      document.getElementById('food-db-modal-title').textContent = item ? 'Redigera livsmedel' : 'Nytt livsmedel';
+      document.getElementById('fdb-id').value = item ? item.id : '';
+      document.getElementById('fdb-name').value = item ? item.name : '';
+      document.getElementById('fdb-category').value = item ? item.category : 'Ingrediens';
+      document.getElementById('fdb-unit').value = item ? item.unit : 'st';
+      document.getElementById('fdb-kcal').value = item ? item.kcal : '';
+      document.getElementById('fdb-delete-btn').classList.toggle('hidden', !item);
+      foodDbModal.classList.remove('hidden');
+    }
+
+    foodDbForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('fdb-id').value;
+      const entry = {
+        id: id || 'f_' + Date.now(),
+        name: document.getElementById('fdb-name').value.trim(),
+        category: document.getElementById('fdb-category').value,
+        unit: document.getElementById('fdb-unit').value.trim() || 'st',
+        kcal: Number(document.getElementById('fdb-kcal').value) || 0
+      };
+      if (id) {
+        const idx = state.foods.findIndex(f => f.id === id);
+        if (idx > -1) state.foods[idx] = entry;
+      } else {
+        state.foods.unshift(entry);
+      }
+      saveState();
+      foodDbModal.classList.add('hidden');
+      renderFoodsDb();
+      showToast('Livsmedel sparat!');
+    });
+
+    document.getElementById('fdb-delete-btn').addEventListener('click', () => {
+      const id = document.getElementById('fdb-id').value;
+      state.foods = state.foods.filter(f => f.id !== id);
+      saveState();
+      foodDbModal.classList.add('hidden');
+      renderFoodsDb();
+      showToast('Livsmedel borttaget');
+    });
+
+    function renderFoodsDb() {
+      const list = document.getElementById('food-db-list');
+      const filtered = state.foods.filter(f => {
+        const catOk = foodFilterCat === 'Alla' || f.category === foodFilterCat;
+        const searchOk = !foodSearch || f.name.toLowerCase().includes(foodSearch);
+        return catOk && searchOk;
+      });
+      if (!filtered.length) {
+        list.innerHTML = `<div class="ios-card p-6 text-center text-sm text-gray-500">Inga livsmedel matchade din sökning.</div>`;
+        return;
+      }
+      list.innerHTML = filtered.map(f => {
+        const emoji = f.category === 'Ingrediens' ? '🥚' : f.category === 'Måltid' ? '🥣' : '🍝';
+        return `
+          <div class="ios-card p-3 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-lg shrink-0">${emoji}</div>
+            <div class="flex-1 min-w-0 cursor-pointer" onclick="editFoodById('${f.id}')">
+              <div class="text-sm font-bold text-gray-900 truncate">${escapeHtml(f.name)}</div>
+              <div class="text-xs text-gray-500">${escapeHtml(f.category)} · ${f.kcal} kcal / ${escapeHtml(f.unit)}</div>
+            </div>
+            <button type="button" onclick="quickLogFood('${f.id}')" class="bg-blue-50 text-blue-600 text-xs font-bold px-3 py-1.5 rounded-full shrink-0 btn-press">+ Logga</button>
+          </div>`;
+      }).join('');
+    }
+
+    window.editFoodById = function(id) {
+      const item = state.foods.find(f => f.id === id);
+      if (item) openFoodDbModal(item);
+    };
+
+    window.quickLogFood = function(id) {
+      const item = state.foods.find(f => f.id === id);
+      if (!item) return;
+      addEvent({ type: 'food', title: `1 ${item.unit} ${item.name}`, kcal: item.kcal });
+      showToast(`Loggade ${item.name} (${item.kcal} kcal)`);
+    };
+
+    // =========================================================================
+    // STANDALONE NOTES VIEW
+    // =========================================================================
+    const snModal = document.getElementById('standalone-note-modal');
+    const snForm = document.getElementById('sn-form');
+    const snPinBtn = document.getElementById('sn-pin-btn');
+
+    document.getElementById('add-standalone-note-btn').addEventListener('click', () => openStandaloneNoteModal());
+    document.getElementById('sn-close-btn').addEventListener('click', () => snModal.classList.add('hidden'));
+    snModal.addEventListener('click', (e) => { if (e.target === snModal) snModal.classList.add('hidden'); });
+
+    document.getElementById('notes-search-input').addEventListener('input', (e) => {
+      notesSearch = e.target.value.toLowerCase();
+      renderStandaloneNotes();
+    });
+
+    snPinBtn.addEventListener('click', () => {
+      snPinnedTemp = !snPinnedTemp;
+      updateSnPinUi();
+    });
+
+    function updateSnPinUi() {
+      snPinBtn.className = `w-8 h-8 rounded-full font-bold flex items-center justify-center btn-press ${snPinnedTemp ? 'bg-amber-100 text-amber-600' : 'bg-gray-100 text-gray-400'}`;
+    }
+
+    document.getElementById('sn-add-check-btn').addEventListener('click', () => {
+      snChecklistTemp.push({ id: 'c_' + Date.now() + Math.random().toString(36).slice(2, 5), text: '', done: false });
+      renderSnChecklistEditor();
+    });
+
+    function renderSnChecklistEditor() {
+      const wrap = document.getElementById('sn-checklist-container');
+      wrap.innerHTML = snChecklistTemp.map((c, idx) => `
+        <div class="flex items-center gap-2">
+          <input type="checkbox" ${c.done ? 'checked' : ''} onchange="toggleSnCheckTemp(${idx}, this.checked)" class="w-4 h-4 accent-blue-500 shrink-0" />
+          <input type="text" value="${escapeHtml(c.text)}" oninput="updateSnCheckText(${idx}, this.value)" placeholder="Punkt..." class="flex-1 rounded-lg bg-gray-50 border border-gray-200 px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 focus:bg-white ${c.done ? 'line-through text-gray-400' : ''}" />
+          <button type="button" onclick="removeSnCheckTemp(${idx})" class="text-xs text-red-500 font-bold px-1.5">✕</button>
+        </div>`).join('');
+    }
+
+    window.toggleSnCheckTemp = (idx, done) => { snChecklistTemp[idx].done = done; renderSnChecklistEditor(); };
+    window.updateSnCheckText = (idx, val) => { snChecklistTemp[idx].text = val; };
+    window.removeSnCheckTemp = (idx) => { snChecklistTemp.splice(idx, 1); renderSnChecklistEditor(); };
+
+    function openStandaloneNoteModal(note = null) {
+      document.getElementById('sn-modal-title').textContent = note ? 'Redigera anteckning' : 'Ny anteckning';
+      document.getElementById('sn-id').value = note ? note.id : '';
+      document.getElementById('sn-title').value = note ? note.title : '';
+      document.getElementById('sn-body').value = note ? note.body : '';
+      snPinnedTemp = note ? !!note.pinned : false;
+      snChecklistTemp = note && Array.isArray(note.checklist) ? note.checklist.map(c => ({ ...c })) : [];
+      updateSnPinUi();
+      renderSnChecklistEditor();
+      document.getElementById('sn-delete-btn').classList.toggle('hidden', !note);
+      snModal.classList.remove('hidden');
+    }
+
+    snForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('sn-id').value;
+      const title = document.getElementById('sn-title').value.trim();
+      const body = document.getElementById('sn-body').value.trim();
+      const checklist = snChecklistTemp.filter(c => c.text.trim() !== '');
+
+      if (!title && !body && checklist.length === 0) {
+        showToast('Skriv något i anteckningen först');
+        return;
+      }
+
+      const entry = {
+        id: id || 'sn_' + Date.now(),
+        title: title || 'Utan rubrik',
+        body,
+        checklist,
+        pinned: snPinnedTemp,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (id) {
+        const idx = state.notes.findIndex(n => n.id === id);
+        if (idx > -1) state.notes[idx] = entry;
+      } else {
+        state.notes.unshift(entry);
+      }
+      saveState();
+      snModal.classList.add('hidden');
+      renderStandaloneNotes();
+      showToast('Anteckning sparad!');
+    });
+
+    document.getElementById('sn-delete-btn').addEventListener('click', () => {
+      const id = document.getElementById('sn-id').value;
+      state.notes = state.notes.filter(n => n.id !== id);
+      saveState();
+      snModal.classList.add('hidden');
+      renderStandaloneNotes();
+      showToast('Anteckning borttagen');
+    });
+
+    window.editStandaloneNote = (id) => {
+      const n = state.notes.find(x => x.id === id);
+      if (n) openStandaloneNoteModal(n);
+    };
+
+    window.toggleStandaloneNoteCheck = (noteId, checkId) => {
+      const n = state.notes.find(x => x.id === noteId);
+      if (!n || !n.checklist) return;
+      const c = n.checklist.find(x => x.id === checkId);
+      if (c) { c.done = !c.done; saveState(); renderStandaloneNotes(); }
+    };
+
+    function renderStandaloneNotes() {
+      const wrap = document.getElementById('standalone-notes-list');
+      let list = [...state.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+      if (notesSearch) {
+        list = list.filter(n =>
+          (n.title || '').toLowerCase().includes(notesSearch) ||
+          (n.body || '').toLowerCase().includes(notesSearch) ||
+          (n.checklist || []).some(c => (c.text || '').toLowerCase().includes(notesSearch))
+        );
+      }
+      if (!list.length) {
+        wrap.innerHTML = `<div class="ios-card p-6 text-center space-y-1"><div class="text-2xl">📝</div><div class="text-sm font-bold text-gray-800">Inga anteckningar ännu</div><div class="text-xs text-gray-500">Tryck på "+ Ny" för att skapa en lista eller notering.</div></div>`;
+        return;
+      }
+      wrap.innerHTML = list.map(n => {
+        const previewChecks = (n.checklist || []).slice(0, 4).map(c => `
+          <label class="flex items-center gap-2 text-xs ${c.done ? 'text-gray-400 line-through' : 'text-gray-700'}" onclick="event.stopPropagation()">
+            <input type="checkbox" ${c.done ? 'checked' : ''} onchange="toggleStandaloneNoteCheck('${n.id}','${c.id}')" class="accent-blue-500" />
+            <span class="truncate">${escapeHtml(c.text)}</span>
+          </label>`).join('');
+        const moreCount = (n.checklist || []).length - 4;
+        return `
+          <div class="ios-card p-3.5 space-y-2 cursor-pointer" onclick="editStandaloneNote('${n.id}')">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-sm font-bold text-gray-900 truncate">${n.pinned ? '📌 ' : ''}${escapeHtml(n.title)}</div>
+              <span class="text-[10px] text-gray-400 shrink-0">${n.updatedAt ? n.updatedAt.slice(0, 10) : ''}</span>
+            </div>
+            ${n.body ? `<p class="text-xs text-gray-600 line-clamp-2 whitespace-pre-line">${escapeHtml(n.body)}</p>` : ''}
+            ${previewChecks ? `<div class="space-y-1 pt-1">${previewChecks}${moreCount > 0 ? `<div class="text-[10px] text-gray-400">+ ${moreCount} till...</div>` : ''}</div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // STATISTICS VIEW (Bar + Line SVG Charts)
+    // =========================================================================
+    document.querySelectorAll('.stats-range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        statsRange = btn.dataset.range;
+        document.querySelectorAll('.stats-range-btn').forEach(b => {
+          const active = b.dataset.range === statsRange;
+          b.className = `stats-range-btn flex-1 py-1.5 text-xs font-bold rounded-lg ${active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`;
+        });
+        renderStats();
+      });
+    });
+
+    function getFilteredDates() {
+      const keys = Object.keys(state.days).sort();
+      if (statsRange === 'all') return keys;
+      const limit = Number(statsRange);
+      const out = [];
+      const today = new Date();
+      for (let i = limit - 1; i >= 0; i--) {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+      }
+      return out;
+    }
+
+    function renderBarSvg(containerId, items, color) {
+      const el = document.getElementById(containerId);
+      const valid = items.filter(i => i.val !== null && i.val > 0);
+      if (!valid.length) {
+        el.innerHTML = `<div class="text-xs text-gray-400 text-center py-6">Ingen data i vald period ännu.</div>`;
+        return;
+      }
+      const max = Math.max(...items.map(i => i.val || 0), 1);
+      const w = 320, h = 115, padB = 20;
+      const barW = Math.max(4, Math.min(28, (w - 16) / items.length - 4));
+      const step = (w - 16) / items.length;
+      const bars = items.map((it, idx) => {
+        const val = it.val || 0;
+        const bh = Math.max(val > 0 ? 4 : 0, (val / max) * (h - padB - 12));
+        const x = 8 + idx * step + (step - barW) / 2;
+        const y = h - padB - bh;
+        const showLabel = items.length <= 10 || idx % Math.ceil(items.length / 6) === 0;
+        return `
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}" opacity="${val > 0 ? '0.9' : '0.15'}" />
+          ${showLabel ? `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="9" fill="#8E8E93">${it.label}</text>` : ''}`;
+      }).join('');
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-auto">${bars}</svg>`;
+    }
+
+    function renderLineSvg(containerId, items, color) {
+      const el = document.getElementById(containerId);
+      const valid = items.filter(i => i.val !== null);
+      if (!valid.length) {
+        el.innerHTML = `<div class="text-xs text-gray-400 text-center py-6">Ingen data i vald period ännu.</div>`;
+        return;
+      }
+      const w = 320, h = 115, padX = 18, padT = 14, padB = 22;
+      const vals = valid.map(v => v.val);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const span = max - min || 1;
+
+      const pts = [];
+      items.forEach((it, idx) => {
+        if (it.val === null) return;
+        const x = items.length === 1 ? w / 2 : padX + (idx / (items.length - 1)) * (w - padX * 2);
+        const y = padT + (1 - (it.val - min) / span) * (h - padT - padB);
+        pts.push({ x, y, label: it.label, val: it.val });
+      });
+
+      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const circles = pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${color}" stroke="#FFFFFF" stroke-width="1.5" />`).join('');
+      const labels = pts.filter((_, i) => pts.length <= 6 || i === 0 || i === pts.length - 1 || i % Math.ceil(pts.length / 5) === 0)
+        .map(p => `<text x="${p.x.toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="9" fill="#8E8E93">${p.label}</text>`).join('');
+
+      el.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto">
+          ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+          ${circles}
+          ${labels}
+        </svg>`;
+    }
+
+    function renderStats() {
+      const dates = getFilteredDates();
+      const rows = dates.map(d => ({
+        label: d.slice(8, 10) + '/' + d.slice(5, 7),
+        ...getDayTotals(d)
+      }));
+
+      const kcalItems = rows.map(r => ({ label: r.label, val: r.kcal || null }));
+      const kcalValid = kcalItems.filter(i => i.val);
+      document.getElementById('stat-kcal-avg').textContent = kcalValid.length ? `Snitt: ${Math.round(kcalValid.reduce((a, b) => a + b.val, 0) / kcalValid.length)} kcal` : 'Snitt: —';
+      renderBarSvg('chart-kcal', kcalItems, '#FF9500');
+
+      const weightItems = rows.map(r => ({ label: r.label, val: r.weight }));
+      const weightValid = weightItems.filter(i => i.val !== null);
+      document.getElementById('stat-weight-latest').textContent = weightValid.length ? `Senaste: ${weightValid[weightValid.length - 1].val} kg` : 'Senaste: —';
+      renderLineSvg('chart-weight', weightItems, '#007AFF');
+
+      const ratingItems = rows.map(r => ({ label: r.label, val: r.rating }));
+      const ratingValid = ratingItems.filter(i => i.val !== null);
+      document.getElementById('stat-rating-avg').textContent = ratingValid.length ? `Snitt: ${(ratingValid.reduce((a, b) => a + b.val, 0) / ratingValid.length).toFixed(1)}/10` : 'Snitt: —';
+      renderBarSvg('chart-rating', ratingItems, '#AF52DE');
+
+      const sleepItems = rows.map(r => ({ label: r.label, val: r.sleep }));
+      const sleepValid = sleepItems.filter(i => i.val !== null);
+      document.getElementById('stat-sleep-avg').textContent = sleepValid.length ? `Snitt: ${formatSleepDuration(sleepValid.reduce((a, b) => a + b.val, 0) / sleepValid.length)}` : 'Snitt: —';
+      renderBarSvg('chart-sleep', sleepItems, '#5856D6');
+    }
+
+    // =========================================================================
+    // BACKUP EXPORT / IMPORT & CLEAR DATA
+    // =========================================================================
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `min-dag-backup-${getTodayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Backup nedladdad!');
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (imported && typeof imported === 'object') {
+            state = {
+              days: imported.days || {},
+              foods: Array.isArray(imported.foods) ? imported.foods : DEFAULT_FOODS.map(f => ({ ...f })),
+              notes: Array.isArray(imported.notes) ? imported.notes : []
+            };
+            saveState();
+            renderToday();
+            showToast('Backup återställd!');
+          }
+        } catch (err) {
+          showToast('Ogiltig JSON-fil');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    const confirmClearModal = document.getElementById('confirm-clear-modal');
+    document.getElementById('clear-data-open-btn').addEventListener('click', () => confirmClearModal.classList.remove('hidden'));
+    document.getElementById('confirm-clear-cancel').addEventListener('click', () => confirmClearModal.classList.add('hidden'));
+    document.getElementById('confirm-clear-yes').addEventListener('click', () => {
+      state = { days: {}, foods: DEFAULT_FOODS.map(f => ({ ...f })), notes: [] };
+      saveState();
+      confirmClearModal.classList.add('hidden');
+      renderToday();
+      showToast('All data rensad');
+    });
+
+    // Init
+    renderToday();
+  </script>
+</body>
+</html>
